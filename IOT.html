@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eef1ed">
+<title>Pemantau Gas & Api</title>
+<style>
+:root{--bg:#eef1ed;--card:#fff;--line:#d9dfd8;--ink:#18221c;--mut:#66736a;--ok:#1f9d63;--warn:#d99a06;--bad:#d6362b;--blue:#2563eb;--c:var(--ok);--on:#fff}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:980px;margin:auto;padding:12px 14px 28px}
+h2{font-size:15px;font-weight:650;margin-bottom:10px}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px 12px}
+.top b{font-size:17px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+.on .dot{background:var(--ok)}.off .dot{background:var(--bad)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px 10px;min-height:48px;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.link{border:0;background:none;min-height:0;padding:4px 6px;color:var(--mut);font-weight:500;font-size:13px}
+.hero{background:var(--c);color:var(--on);border-radius:24px;padding:22px 20px;margin-bottom:12px;transition:background .4s}
+.hero .t{font-size:clamp(28px,8vw,44px);font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.hero .s{margin-top:8px;opacity:.92;max-width:46ch}
+.hero.FIRE{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{filter:brightness(1.18)}}
+@media (prefers-reduced-motion:reduce){.hero.FIRE{animation:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g2 .card{margin:0}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.g3>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.k{font-size:13px;color:var(--mut)}
+.v{font-size:26px;font-weight:750;margin-top:2px}
+.g3 .v{font-size:16px;font-weight:700;margin-top:4px}
+.bar{position:relative;height:8px;background:#e5eae4;border-radius:6px;margin-top:10px}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--ok);transition:width .4s}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.55}
+.hint{font-size:12px;color:var(--mut);margin-top:6px}
+.chartbox{height:230px}
+.ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ctl button.act{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ctl .full{grid-column:1/-1}
+.ev{list-style:none;padding:0;max-height:340px;overflow:auto}
+.ev li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.ev li:first-child{border-top:0}
+.ev .dot{margin-top:6px;flex:none}
+.ev small{color:var(--mut);display:block;font-size:12px}
+.empty{color:var(--mut);padding:8px 0}
+#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+#login form{width:100%;max-width:340px}
+#login h1{font-size:24px;margin-bottom:6px}
+input{width:100%;font:inherit;padding:13px;border:1px solid var(--line);border-radius:12px;margin-top:10px;background:#fff}
+#login button{width:100%;margin-top:14px;background:var(--ink);color:#fff}
+#err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90%}
+@media(min-width:860px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cols .card{margin:0 0 12px}}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <form id="lf">
+    <h1>Pemantau Gas & Api</h1>
+    <p class="k">Masuk untuk melihat kondisi ruangan dan mengontrol ventilasi.</p>
+    <input id="em" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="pw" type="password" placeholder="Kata sandi" autocomplete="current-password" required>
+    <div id="err" role="alert"></div>
+    <button>Masuk</button>
+  </form>
+</div>
+
+<main class="wrap" id="app" hidden>
+  <div class="top">
+    <b>Pemantau Gas & Api</b>
+    <span><span class="chip off" id="conn"><span class="dot"></span><span id="connT">Menunggu data</span></span>
+    <button class="link" id="out">Keluar</button></span>
+  </div>
+
+  <section class="hero NORMAL" id="hero" aria-live="polite">
+    <div class="t" id="mT">Menunggu data</div>
+    <div class="s" id="mS">Menghubungkan ke perangkat…</div>
+  </section>
+
+  <div class="g2">
+    <div class="card"><div class="k">Gas (MQ-2)</div><div class="v num" id="gV">–</div>
+      <div class="bar"><i id="gB" style="width:0"></i><u id="gU"></u></div>
+      <div class="hint" id="gHint"></div></div>
+    <div class="card"><div class="k">Api (Flame)</div><div class="v num" id="fV">–</div>
+      <div class="bar"><i id="fB" style="width:0"></i><u id="fU"></u></div>
+      <div class="hint" id="fHint"></div></div>
+  </div>
+
+  <div class="g3">
+    <div><div class="k">Ventilasi</div><div class="v" id="sV">–</div></div>
+    <div><div class="k">Buzzer</div><div class="v" id="bV">–</div></div>
+    <div><div class="k">Mode ventilasi</div><div class="v" id="mV">–</div></div>
+  </div>
+
+  <section class="card">
+    <h2>Riwayat gas & api (30 menit terakhir)</h2>
+    <div class="chartbox"><canvas id="ch"></canvas></div>
+    <p class="hint">Sumbu kiri untuk gas, sumbu kanan untuk api. Garis putus-putus = batas bahaya.</p>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <h2>Kontrol</h2>
+      <div class="ctl">
+        <button id="bOpen">Buka ventilasi</button>
+        <button id="bClose">Tutup ventilasi</button>
+        <button id="bAuto" class="full">Ventilasi otomatis</button>
+        <button id="bTest" class="full">Tes buzzer & LED (2 detik)</button>
+      </div>
+      <p class="hint">Saat api terdeteksi, perangkat selalu menutup ventilasi dan mengabaikan perintah buka. Tes buzzer hanya bisa dijalankan saat kondisi aman.</p>
+    </section>
+    <section class="card">
+      <h2>Log kejadian</h2>
+      <ul class="ev" id="ev"><li class="empty">Belum ada kejadian.</li></ul>
+    </section>
+  </div>
+</main>
+<div id="toast" hidden></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// ===== KONFIGURASI FIREBASE =====
+const firebaseConfig = {
+  apiKey: "AIzaSyAzsBX1A54QlPEMPPYc-1iRzKNRsOdLMmo",
+  authDomain: "gas-detection-5077a.firebaseapp.com",
+  databaseURL: "https://gas-detection-5077a-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "gas-detection-5077a",
+  appId: "1:940769029682:web:1baa0a5e070265de3ed62b"
+};
+// =================================
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.database();
+const $ = id => document.getElementById(id);
+
+// ===== SAMAKAN DENGAN SKETCH: GAS_TRIGGER_RAW dan FLAME_TRIGGER_RAW =====
+const GAS_T = 800;     // gas terdeteksi jika MQ-2 >= GAS_T
+const FLAME_T = 1500;  // api terdeteksi jika Flame <= FLAME_T
+const MAX = 4095;
+const ONLINE_S = 45;   // perangkat dianggap offline jika status lebih lama dari ini (detik)
+const HISTORY_S = 1800; // riwayat grafik: 180 titik x 10 detik
+
+const MODE = {
+  NORMAL:{t:"Aman", c:"var(--ok)", on:"#fff"},
+  GAS:{t:"Gas terdeteksi", c:"var(--warn)", on:"#1c1500"},
+  FIRE:{t:"Api terdeteksi", c:"var(--bad)", on:"#fff"}
+};
+const EVC = {fire:"var(--bad)", gas:"var(--warn)", normal:"var(--ok)", control:"var(--blue)", test:"var(--blue)"};
+let last = null, started = false, chart, rt;
+
+// Garis batas dan teks petunjuk mengikuti konstanta di atas
+$('gU').style.left = (GAS_T / MAX * 100) + "%";
+$('fU').style.left = (FLAME_T / MAX * 100) + "%";
+$('gHint').textContent = "Garis = batas bahaya " + GAS_T + ". Makin tinggi, makin banyak gas.";
+$('fHint').textContent = "Garis = batas bahaya " + FLAME_T + ". Makin rendah, makin dekat api.";
+
+auth.onAuthStateChanged(u => {
+  $('login').hidden = !!u; $('app').hidden = !u;
+  if (u && !started) { started = true; start(); }
+});
+$('lf').onsubmit = e => {
+  e.preventDefault(); $('err').textContent = "";
+  auth.signInWithEmailAndPassword($('em').value, $('pw').value)
+    .catch(() => $('err').textContent = "Email atau kata sandi salah.");
+};
+$('out').onclick = () => auth.signOut().then(() => location.reload());
+
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => t.hidden = true, 2200); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// Teks status mengikuti kondisi sebenarnya (termasuk ventilasi yang dikunci manual)
+function subtitle(d) {
+  if (d.mode === "FIRE") return "Ventilasi ditutup. Segera padamkan api atau hubungi 113.";
+  if (d.mode === "GAS")
+    return d.servo >= 45 ? "Ventilasi dibuka. Jauhi api dan percikan listrik."
+                         : "Ventilasi masih tertutup (manual). Buka ventilasi dan jauhi api.";
+  return "Tidak ada gas atau api terdeteksi.";
+}
+
+function render(d) {
+  if (!d) return;
+  last = d;
+  const m = MODE[d.mode] || MODE.NORMAL;
+  const hero = $('hero');
+  hero.className = "hero " + (d.mode || "NORMAL");
+  hero.style.setProperty('--c', m.c); hero.style.setProperty('--on', m.on);
+  $('mT').textContent = m.t; $('mS').textContent = subtitle(d);
+  $('gV').textContent = d.mq2; $('fV').textContent = d.flame;
+  const gb = $('gB'), fb = $('fB');
+  gb.style.width = Math.min(100, d.mq2 / MAX * 100) + "%";
+  fb.style.width = Math.min(100, d.flame / MAX * 100) + "%";
+  // Warna mengikuti status perangkat (yang memakai histeresis), bukan hanya angka mentah
+  gb.style.background = (d.mode === "GAS" || d.mq2 >= GAS_T) ? "var(--bad)" : "var(--ok)";
+  fb.style.background = (d.mode === "FIRE" || d.flame <= FLAME_T) ? "var(--bad)" : "var(--ok)";
+  $('sV').textContent = d.servo >= 45 ? "Terbuka " + d.servo + "°" : "Tertutup " + d.servo + "°";
+  $('bV').textContent = d.buzzer ? "Berbunyi" : "Mati";
+  $('mV').textContent = d.manual >= 0 ? "Manual" : "Otomatis";
+  $('bOpen').classList.toggle('act', d.manual === 90);
+  $('bClose').classList.toggle('act', d.manual === 0);
+  $('bAuto').classList.toggle('act', d.manual === -1);
+  updConn();
+}
+function updConn() {
+  const ok = !!last && (Date.now() / 1000 - last.ts) < ONLINE_S;
+  $('conn').className = "chip " + (ok ? "on" : "off");
+  $('connT').textContent = !last ? "Menunggu data"
+    : ok ? "Perangkat online" + (last.rssi != null ? " (" + last.rssi + " dBm)" : "")
+         : "Perangkat offline";
+  ["bOpen","bClose","bAuto","bTest"].forEach(i => $(i).disabled = !ok);
+  if (ok && last.mode === "FIRE") $('bOpen').disabled = true;           // api: ventilasi dikunci tertutup
+  if (ok && last.mode !== "NORMAL") $('bTest').disabled = true;         // perangkat menolak tes saat GAS/FIRE
+}
+setInterval(updConn, 3000);
+
+function send(path, val, msg) {
+  db.ref(path).set(val).then(() => toast(msg)).catch(() => toast("Gagal mengirim perintah."));
+}
+$('bOpen').onclick  = () => send('control/servo', 'open',  'Perintah buka ventilasi dikirim');
+$('bClose').onclick = () => send('control/servo', 'close', 'Perintah tutup ventilasi dikirim');
+$('bAuto').onclick  = () => send('control/servo', 'auto',  'Ventilasi kembali otomatis');
+$('bTest').onclick  = () => send('control/test', Date.now(), 'Tes buzzer dikirim');
+
+const H = new Map();
+function initChart() {
+  const ds = (label, color, extra = {}) => ({label, data: [], borderColor: color, borderWidth: 2, pointRadius: 0, tension: .3, ...extra});
+  chart = new Chart($('ch'), {
+    type: 'line',
+    data: {labels: [], datasets: [
+      ds('Gas (MQ-2)', '#b7791f', {yAxisID: 'y'}),
+      ds('Api (Flame)', '#d6362b', {yAxisID: 'y1'}),
+      ds('Batas gas', '#b7791f88', {yAxisID: 'y', borderDash: [4,4], borderWidth: 1}),
+      ds('Batas api', '#d6362b88', {yAxisID: 'y1', borderDash: [4,4], borderWidth: 1})]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: {mode: 'index', intersect: false},
+      scales: {
+        // Gas bernilai kecil (ratusan) sedangkan api bernilai besar (ribuan), jadi dipisah sumbunya
+        y:  {position: 'left',  min: 0, suggestedMax: Math.max(2000, GAS_T * 2), ticks: {color: '#b7791f'}, grid: {color: '#e5eae4'}},
+        y1: {position: 'right', min: 0, max: MAX, ticks: {color: '#d6362b'}, grid: {drawOnChartArea: false}},
+        x:  {ticks: {color: '#66736a', maxTicksLimit: 5}, grid: {display: false}}},
+      plugins: {legend: {labels: {boxWidth: 12, filter: i => i.datasetIndex < 2}}}}
+  });
+}
+function draw() {
+  clearTimeout(rt);
+  rt = setTimeout(() => {
+    const all = [...H.values()].filter(x => x && x.t > 1e9).sort((x, y) => x.t - y.t);
+    const newest = all.length ? all[all.length - 1].t : 0;
+    const a = all.filter(x => x.t >= newest - HISTORY_S);   // buang data lama dari sesi sebelumnya
+    const D = chart.data;
+    D.labels = a.map(x => new Date(x.t * 1000).toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'}));
+    D.datasets[0].data = a.map(x => x.g); D.datasets[1].data = a.map(x => x.f);
+    D.datasets[2].data = a.map(() => GAS_T); D.datasets[3].data = a.map(() => FLAME_T);
+    chart.update();
+  }, 300);
+}
+function renderEvents(snap) {
+  const list = [];
+  snap.forEach(c => { list.push(c.val()); });
+  list.reverse();
+  $('ev').innerHTML = list.length ? list.map(e => {
+    const w = new Date(e.t * 1000).toLocaleString('id-ID', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'});
+    const extra = e.mq2 != null ? ` · gas ${e.mq2}, api ${e.flame}` : "";
+    return `<li><span class="dot" style="background:${EVC[e.type] || 'var(--mut)'}"></span><div>${esc(e.msg)}<small class="num">${w}${extra}</small></div></li>`;
+  }).join("") : '<li class="empty">Belum ada kejadian.</li>';
+}
+function start() {
+  initChart();
+  db.ref('device/status').on('value', s => render(s.val()));
+  const h = db.ref('history');
+  const put = s => { H.set(s.key, s.val()); draw(); };
+  h.on('child_added', put); h.on('child_changed', put);
+  db.ref('events').limitToLast(30).on('value', renderEvents);
+}
+</script>
+</body>
+</html>
